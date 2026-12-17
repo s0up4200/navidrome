@@ -622,6 +622,7 @@ jobs:
   release:
     name: Package/Release
     needs: [build, msi]
+    if: github.repository == 'navidrome/navidrome' || github.ref_type != 'tag'
     runs-on: ubuntu-latest
     outputs:
       package_list: ${{ steps.set-package-list.outputs.package_list }}
