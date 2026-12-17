@@ -11,7 +11,8 @@ import (
 )
 
 func cutS3Scheme(absPath string) (string, bool) {
-	rest, ok := strings.CutPrefix(filepath.ToSlash(absPath), S3SchemaID+":/")
+	joinedPath := strings.TrimPrefix(filepath.ToSlash(absPath), "./")
+	rest, ok := strings.CutPrefix(joinedPath, S3SchemaID+":/")
 	if !ok {
 		return "", false
 	}
