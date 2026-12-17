@@ -2,7 +2,7 @@ name: "Fork: Docker image"
 on:
   push:
     branches:
-      - master
+      - develop
     tags:
       - "v*"
   workflow_dispatch:
@@ -60,7 +60,7 @@ jobs:
           flavor: |
             latest=${{ github.ref_type == 'tag' }}
           tags: |
-            type=raw,value=develop,enable={{is_default_branch}}
+            type=ref,event=branch
             type=match,pattern=v(.*),group=1
 
       - uses: docker/build-push-action@v7
