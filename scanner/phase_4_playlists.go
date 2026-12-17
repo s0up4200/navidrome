@@ -15,6 +15,7 @@ import (
 	"github.com/navidrome/navidrome/conf"
 	"github.com/navidrome/navidrome/consts"
 	"github.com/navidrome/navidrome/core/playlists"
+	"github.com/navidrome/navidrome/core/storage"
 	"github.com/navidrome/navidrome/db/sqlb"
 	"github.com/navidrome/navidrome/log"
 	"github.com/navidrome/navidrome/model"
@@ -140,7 +141,7 @@ func (p *phasePlaylists) purgeMissingPlaylists() error {
 		if !ok || p.scanState.failedLibs[lib.ID] {
 			continue
 		}
-		if _, err := os.Stat(pls.Path); !errors.Is(err, fs.ErrNotExist) {
+		if _, err := storage.Stat(pls.Path); !errors.Is(err, fs.ErrNotExist) {
 			continue
 		}
 		// Joining with "." gives a bare UNC root the trailing separator that Rel needs. Without it,
@@ -206,7 +207,7 @@ func (p *phasePlaylists) stages() []ppl.Stage[*model.Folder] {
 }
 
 func (p *phasePlaylists) processPlaylistsInFolder(folder *model.Folder) (*model.Folder, error) {
-	files, err := os.ReadDir(folder.AbsolutePath())
+	files, err := storage.ReadDir(folder.AbsolutePath())
 	if err != nil {
 		log.Error(p.ctx, "Scanner: Error reading files", "folder", folder, err)
 		p.scanState.sendWarning(err.Error())

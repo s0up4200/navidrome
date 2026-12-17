@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/navidrome/navidrome/conf"
+	"github.com/navidrome/navidrome/core/storage"
 	"github.com/navidrome/navidrome/log"
 	"github.com/navidrome/navidrome/model"
 	"github.com/navidrome/navidrome/model/id"
@@ -170,7 +171,7 @@ func (s *playlists) parsePlaylist(ctx context.Context, playlistFile string, fold
 		return nil, err
 	}
 
-	file, err := os.Open(pls.Path)
+	file, err := storage.Open(pls.Path)
 	if err != nil {
 		return nil, err
 	}

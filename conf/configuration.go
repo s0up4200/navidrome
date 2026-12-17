@@ -118,6 +118,7 @@ type Options struct {
 	HTTPHeaders                     httpHeaderOptions   `json:",omitzero"`
 	Prometheus                      prometheusOptions   `json:",omitzero"`
 	Scanner                         scannerOptions      `json:",omitzero"`
+	S3                              S3Options           `json:",omitzero"`
 	Jukebox                         jukeboxOptions      `json:",omitzero"`
 	Backup                          backupOptions       `json:",omitzero"`
 	PID                             pidOptions          `json:",omitzero"`
@@ -182,6 +183,16 @@ type scannerOptions struct {
 	IgnoreDotFolders      bool     // Whether to ignore folders whose name starts with a dot when scanning
 	RespectNoMedia        bool     // Whether to skip folders (and their subfolders) containing a .nomedia file
 	PurgeMissing          string   // Values: "never", "always", "full"
+}
+
+type S3Options struct {
+	Endpoint           string
+	Region             string
+	AccessKey          string
+	SecretKey          string
+	SessionToken       string
+	AddressingStyle    string
+	ScannerConcurrency int
 }
 
 type transcodingOptions struct {
@@ -453,6 +464,9 @@ func Load(noConfigDump bool) {
 		validateByteSize("MaxImageUploadSize", s.MaxImageUploadSize),
 		validateByteSize("MaxImageSize", s.MaxImageSize),
 		validateURL("ExtAuth.LogoutURL", s.ExtAuth.LogoutURL),
+		validateURL("S3.Endpoint", s.S3.Endpoint),
+		validateEnum("S3.AddressingStyle", &s.S3.AddressingStyle,
+			consts.S3AddressingAuto, consts.S3AddressingPath, consts.S3AddressingVirtual),
 	)
 	if err != nil {
 		logFatal(err)
@@ -1178,6 +1192,13 @@ func setViperDefaults() {
 	viper.SetDefault("subsonic.enableaveragerating", true)
 	viper.SetDefault("subsonic.legacyclients", "DSub")
 	viper.SetDefault("subsonic.minimalclients", "SubMusic")
+	viper.SetDefault("s3.endpoint", "")
+	viper.SetDefault("s3.region", "")
+	viper.SetDefault("s3.accesskey", "")
+	viper.SetDefault("s3.secretkey", "")
+	viper.SetDefault("s3.sessiontoken", "")
+	viper.SetDefault("s3.addressingstyle", consts.S3AddressingAuto)
+	viper.SetDefault("s3.scannerconcurrency", consts.DefaultS3ScannerConcurrency)
 	viper.SetDefault("transcoding.maxconcurrent", 0)
 	viper.SetDefault("transcoding.maxconcurrentperuser", 0)
 	viper.SetDefault("transcoding.enablecancellation", false)

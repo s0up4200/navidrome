@@ -31,6 +31,9 @@ var sensitiveFieldsFullMask = []string{
 	"DevAutoCreateAdminPassword",
 	"PasswordEncryptionKey",
 	"Prometheus.Password",
+	"S3.AccessKey",
+	"S3.SecretKey",
+	"S3.SessionToken",
 }
 
 type configResponse struct {

@@ -34,6 +34,14 @@ var _ = Describe("buildMounts", func() {
 		}))
 	})
 
+	It("does not mount a library that is not on disk", func() {
+		libraries[1].Path = "s3://bucket/music"
+		Expect(buildMounts(ctx, libraries, newLibraryAccess(nil, true), false)).To(Equal([]mount{
+			{hostPath: "/music/library1", guestPath: "/libraries/1", readOnly: true},
+			{hostPath: "/music/library3", guestPath: "/libraries/3", readOnly: true},
+		}))
+	})
+
 	It("mounts only the selected libraries", func() {
 		Expect(buildMounts(ctx, libraries, newLibraryAccess([]int{1, 3}, false), false)).To(Equal([]mount{
 			{hostPath: "/music/library1", guestPath: "/libraries/1", readOnly: true},

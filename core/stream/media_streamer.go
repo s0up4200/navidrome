@@ -15,6 +15,7 @@ import (
 	"github.com/navidrome/navidrome/conf"
 	"github.com/navidrome/navidrome/consts"
 	"github.com/navidrome/navidrome/core/ffmpeg"
+	"github.com/navidrome/navidrome/core/storage"
 	"github.com/navidrome/navidrome/log"
 	"github.com/navidrome/navidrome/model"
 	"github.com/navidrome/navidrome/model/request"
@@ -88,12 +89,17 @@ func (ms *mediaStreamer) NewStream(ctx context.Context, mf *model.MediaFile, req
 			"requestBitrate", req.BitRate, "requestFormat", req.Format, "requestOffset", req.Offset,
 			"originalBitrate", mf.BitRate, "originalFormat", mf.Suffix,
 			"selectedBitrate", bitRate, "selectedFormat", format)
-		f, err := os.Open(filePath)
+		f, err := storage.Open(filePath)
 		if err != nil {
 			return nil, err
 		}
+		seeker, ok := f.(io.Seeker)
+		if !ok {
+			f.Close()
+			return nil, fmt.Errorf("streaming %s: %w", filePath, errors.ErrUnsupported)
+		}
 		s.ReadCloser = f
-		s.Seeker = f
+		s.Seeker = seeker
 		s.format = mf.Suffix
 		return s, nil
 	}

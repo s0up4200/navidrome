@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"path/filepath"
 
+	"github.com/navidrome/navidrome/core/storage"
 	"github.com/navidrome/navidrome/log"
 	"github.com/navidrome/navidrome/model"
 	"github.com/tetratelabs/wazero"
@@ -135,6 +136,10 @@ func buildMounts(ctx context.Context, libraries model.Libraries, access libraryA
 	var mounts []mount
 	for _, lib := range libraries {
 		if access.contains(lib.ID) {
+			if !storage.IsLocal(lib.Path) {
+				log.Warn(ctx, "Plugins cannot access the files of a library that is not on disk", "libraryID", lib.ID, "path", lib.Path)
+				continue
+			}
 			m := mount{hostPath: lib.Path, guestPath: toPluginMountPoint(int32(lib.ID)), readOnly: !allowWriteAccess}
 			mounts = append(mounts, m)
 			log.Trace(ctx, "Added library to plugin mounts", "libraryID", lib.ID, "mountPoint", m.guestPath, "readOnly", m.readOnly, "hostPath", m.hostPath)

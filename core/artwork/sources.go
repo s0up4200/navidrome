@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/navidrome/navidrome/core/ffmpeg"
+	"github.com/navidrome/navidrome/core/storage"
 	"github.com/navidrome/navidrome/log"
 	"github.com/navidrome/navidrome/model"
 	"github.com/navidrome/navidrome/utils/httpclient"
@@ -68,7 +69,7 @@ func fromTag(ctx context.Context, libFS fs.FS, relPath string) sourceFunc {
 		if relPath == "" {
 			return nil, "", nil
 		}
-		f, err := libFS.Open(relPath)
+		f, err := storage.OpenForTags(libFS, relPath)
 		if err != nil {
 			return nil, "", fmt.Errorf("%w: %s: %w", errSourceUnreadable, relPath, err)
 		}
@@ -117,12 +118,7 @@ func findBestImageIndex(ctx context.Context, images []taglib.ImageDesc, path str
 }
 
 // fromFFmpegTag is intentionally absolute-path-based. ffmpeg is a subprocess
-// and cannot read from arbitrary fs.FS implementations; piping via stdin is a
-// non-trivial refactor with stream/seek implications.
-//
-// TODO(artwork-musicfs): when the storage backing the library is not local
-// (e.g. a future S3 backend, or FakeFS in tests), short-circuit this source
-// func to return (nil, "", nil) so callers fall through cleanly.
+// and cannot read from arbitrary fs.FS implementations.
 func fromFFmpegTag(ctx context.Context, ffmpeg ffmpeg.FFmpeg, path string) sourceFunc {
 	return func() (io.ReadCloser, string, error) {
 		if path == "" {

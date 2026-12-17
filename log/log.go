@@ -37,6 +37,9 @@ var redacted = &Hook{
 		"(DevAutoLoginUsername:[\\s]*\")[^\"]*",
 		// Prometheus.Password. Any character is allowed, so skip escaped quotes in the value
 		`(Password:[\s]*")(?:[^"\\]|\\.)*`,
+		`(AccessKey:[\s]*")(?:[^"\\]|\\.)*`,
+		`(SecretKey:[\s]*")(?:[^"\\]|\\.)*`,
+		`(SessionToken:[\s]*")(?:[^"\\]|\\.)*`,
 
 		// UI appConfig
 		"(subsonicToken:)[\\w]+(\\s)",

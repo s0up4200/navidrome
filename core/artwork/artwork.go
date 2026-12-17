@@ -6,13 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"time"
 
 	"github.com/navidrome/navidrome/conf"
 	"github.com/navidrome/navidrome/consts"
 	"github.com/navidrome/navidrome/core/agents"
 	"github.com/navidrome/navidrome/core/ffmpeg"
+	"github.com/navidrome/navidrome/core/storage"
 	"github.com/navidrome/navidrome/log"
 	"github.com/navidrome/navidrome/model"
 	"github.com/navidrome/navidrome/resources"
@@ -203,7 +203,7 @@ func (s *service) serveHash(ctx context.Context, artID model.ArtworkID, ia *mode
 // openOriginal enforces the mtime invariant: bytes are never served under a hash they no longer match.
 func openOriginal(ia *model.ItemArtwork, mime string, store *ImageStore) (io.ReadCloser, error) {
 	if isFileBacked(ia.Source) {
-		f, err := os.Open(ia.SourcePath)
+		f, err := storage.Open(ia.SourcePath)
 		if err != nil {
 			return nil, err
 		}
@@ -222,7 +222,7 @@ func openOriginal(ia *model.ItemArtwork, mime string, store *ImageStore) (io.Rea
 	}
 	// Store-backed bytes still carry the source's mtime, to detect edits to embedded art.
 	if ia.SourcePath != "" && ia.RefMtime != 0 {
-		info, err := os.Stat(ia.SourcePath)
+		info, err := storage.Stat(ia.SourcePath)
 		if err != nil {
 			return nil, err
 		}

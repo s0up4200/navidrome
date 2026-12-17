@@ -76,16 +76,18 @@ func (e *ffmpeg) Transcode(ctx context.Context, opts TranscodeOptions) (io.ReadC
 	if _, err := ffmpegCmd(); err != nil {
 		return nil, err
 	}
-	if err := fileExists(opts.FilePath); err != nil {
+	input, err := openInput(opts.FilePath)
+	if err != nil {
 		return nil, err
 	}
+	opts.FilePath = input.path
 	var args []string
 	if isDefaultCommand(opts.Format, opts.Command) {
 		args = buildDynamicArgs(opts)
 	} else {
 		args = buildTemplateArgs(opts)
 	}
-	out, err := e.start(ctx, args)
+	out, err := e.startWithInput(ctx, args, input)
 	if err != nil {
 		return nil, err
 	}
@@ -129,11 +131,11 @@ func (e *ffmpeg) ExtractImage(ctx context.Context, path string) (io.ReadCloser, 
 	if _, err := ffmpegCmd(); err != nil {
 		return nil, err
 	}
-	if err := fileExists(path); err != nil {
+	input, err := openInput(path)
+	if err != nil {
 		return nil, err
 	}
-	args := createFFmpegCommand(extractImageCmd, path, 0, 0)
-	return e.start(ctx, args)
+	return e.startWithInput(ctx, createFFmpegCommand(extractImageCmd, input.path, 0, 0), input)
 }
 
 func fileExists(path string) error {
@@ -151,16 +153,21 @@ func (e *ffmpeg) ProbeAudioStream(ctx context.Context, filePath string) (*AudioP
 	if _, err := ffmpegCmd(); err != nil {
 		return nil, err
 	}
-	if err := fileExists(filePath); err != nil {
+	input, err := openInput(filePath)
+	if err != nil {
 		return nil, &ProbeError{Path: filePath, Reason: fileAccessReason(err),
 			NotFound: errors.Is(err, fs.ErrNotExist), err: err}
 	}
-	args := createFFmpegCommand(probeAudioStreamCmd, filePath, 0, 0)
+	defer input.release()
+	args, err := input.guardArgs(createFFmpegCommand(probeAudioStreamCmd, input.path, 0, 0))
+	if err != nil {
+		return nil, &ProbeError{Path: filePath, Reason: "could not read file", err: err}
+	}
 	log.Trace(ctx, "Executing ffprobe command", "args", args)
 	cmd := exec.CommandContext(ctx, args[0], args[1:]...) // #nosec
 	output, err := cmd.Output()
 	if err != nil {
-		return nil, &ProbeError{Path: filePath, Reason: probeClientReason(err, filePath), err: err}
+		return nil, &ProbeError{Path: filePath, Reason: probeClientReason(err, input.path), err: err}
 	}
 	result, err := parseProbeOutput(output)
 	if err != nil {
@@ -335,15 +342,29 @@ func (e *ffmpeg) Version(ctx context.Context) string {
 	return parts[2]
 }
 
+func (e *ffmpeg) startWithInput(ctx context.Context, args []string, input inputFile) (io.ReadCloser, error) {
+	args, err := input.guardArgs(args)
+	if err != nil {
+		input.release()
+		return nil, err
+	}
+	return e.startCmd(ctx, &ffCmd{args: args, release: input.release})
+}
+
 func (e *ffmpeg) start(ctx context.Context, args []string, input ...io.Reader) (io.ReadCloser, error) {
-	log.Trace(ctx, "Executing ffmpeg command", "cmd", args)
-	j := &ffCmd{args: args}
+	j := &ffCmd{args: args, release: func() {}}
 	if len(input) > 0 {
 		j.input = input[0]
 	}
+	return e.startCmd(ctx, j)
+}
+
+func (e *ffmpeg) startCmd(ctx context.Context, j *ffCmd) (io.ReadCloser, error) {
+	log.Trace(ctx, "Executing ffmpeg command", "cmd", j.args)
 	j.PipeReader, j.out = io.Pipe()
 	err := j.start(ctx)
 	if err != nil {
+		j.release()
 		return nil, err
 	}
 	go j.wait()
@@ -357,6 +378,8 @@ type ffCmd struct {
 	cmd    *exec.Cmd
 	input  io.Reader // optional stdin source
 	stderr *bytes.Buffer
+
+	release func()
 }
 
 func (j *ffCmd) start(ctx context.Context) error {
@@ -381,6 +404,7 @@ func (j *ffCmd) start(ctx context.Context) error {
 }
 
 func (j *ffCmd) wait() {
+	defer j.release()
 	if err := j.cmd.Wait(); err != nil {
 		if exitErr, ok := errors.AsType[*exec.ExitError](err); ok {
 			errMsg := fmt.Sprintf("%s exited with non-zero status code: %d", j.args[0], exitErr.ExitCode())

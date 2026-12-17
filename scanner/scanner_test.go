@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"net/url"
+	"slices"
 	"sync/atomic"
 	"testing/fstest"
 	"time"
@@ -16,10 +18,12 @@ import (
 	"github.com/navidrome/navidrome/core/artwork"
 	"github.com/navidrome/navidrome/core/metrics"
 	"github.com/navidrome/navidrome/core/playlists"
+	"github.com/navidrome/navidrome/core/storage"
 	"github.com/navidrome/navidrome/core/storage/storagetest"
 	"github.com/navidrome/navidrome/db"
 	"github.com/navidrome/navidrome/db/sqlb"
 	"github.com/navidrome/navidrome/model"
+	"github.com/navidrome/navidrome/model/metadata"
 	"github.com/navidrome/navidrome/model/request"
 	"github.com/navidrome/navidrome/persistence"
 	"github.com/navidrome/navidrome/persistence/persistencetest"
@@ -645,6 +649,33 @@ var _ = Describe("Scanner", func() {
 			mf, err := findByPath("The Beatles/Revolver/03 - I'm Only Sleeping.mp3")
 			Expect(err).ToNot(HaveOccurred())
 			Expect(mf.Title).To(Equal("I'm Only Sleeping"))
+		})
+
+		It("imports the readable files of a folder, and retries the others in the next quick scan", func() {
+			unreadable := "The Beatles/Revolver/04 - Yellow Submarine.mp3"
+			fsys.Add("The Beatles/Revolver/03 - I'm Only Sleeping.mp3", revolver(track(3, "I'm Only Sleeping")))
+			fsys.Add(unreadable, revolver(track(4, "Yellow Submarine")))
+			flaky := &flakyFS{FakeFS: &fsys, unreadable: unreadable}
+			storage.Register("fake", func(url.URL) storage.Storage { return fixedStorage{flaky} })
+			DeferCleanup(storagetest.Register, "fake", &fsys)
+
+			Expect(runScanner(ctx, false)).To(Succeed())
+			Expect(ds.MediaFile().CountAll(ctx)).To(Equal(int64(5)))
+
+			flaky.unreadable = ""
+			Expect(runScanner(ctx, false)).To(Succeed())
+			Expect(ds.MediaFile().CountAll(ctx)).To(Equal(int64(6)))
+		})
+
+		It("does not mark files as missing when the library cannot be listed", func() {
+			storage.Register("fake", func(url.URL) storage.Storage { return fixedStorage{unlistableFS{}} })
+			DeferCleanup(storagetest.Register, "fake", &fsys)
+
+			Expect(runScanner(ctx, false)).To(MatchError(ContainSubstring("connection reset")))
+
+			missing, err := ds.MediaFile().CountAll(ctx, model.QueryOptions{Filters: sqlb.Eq{"missing": true}})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(missing).To(BeZero())
 		})
 
 		It("updates tags of a file in the library", func() {
@@ -1491,4 +1522,28 @@ type spyArtistRepo struct {
 func (m *spyArtistRepo) RefreshStats(ctx context.Context, allArtists bool) (int64, error) {
 	m.spy.refreshStatsCalls = append(m.spy.refreshStatsCalls, allArtists)
 	return m.ArtistRepository.RefreshStats(ctx, allArtists)
+}
+
+type fixedStorage struct{ fs storage.MusicFS }
+
+func (s fixedStorage) FS() (storage.MusicFS, error) { return s.fs, nil }
+
+type flakyFS struct {
+	*storagetest.FakeFS
+	unreadable string
+}
+
+func (f *flakyFS) ReadTags(paths ...string) (map[string]metadata.Info, error) {
+	readable := slices.DeleteFunc(slices.Clone(paths), func(path string) bool { return path == f.unreadable })
+	info, err := f.FakeFS.ReadTags(readable...)
+	if len(readable) < len(paths) {
+		err = errors.Join(err, errors.New("connection reset"))
+	}
+	return info, err
+}
+
+type unlistableFS struct{ storage.MusicFS }
+
+func (unlistableFS) ForWalk(context.Context, ...string) (storage.MusicFS, error) {
+	return nil, errors.New("connection reset")
 }

@@ -25,6 +25,18 @@ type SymlinkResolverFS interface {
 	ResolveSymlink(name string) (string, error)
 }
 
+type WalkFS interface {
+	ForWalk(ctx context.Context, folders ...string) (MusicFS, error)
+}
+
+type TagFS interface {
+	OpenForTags(name string) (fs.File, error)
+}
+
+type URLFS interface {
+	FileURL(name string) (url string, release func(), err error)
+}
+
 // Watcher is a storage with the ability watch the FS and notify changes
 type Watcher interface {
 	// Start starts a watcher on the whole FS and returns a channel to send detected changes.

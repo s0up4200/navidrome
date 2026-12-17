@@ -80,6 +80,12 @@ func newScanJob(ctx context.Context, ds model.DataStore, lib model.Library, full
 		log.Error(ctx, "Error getting fs for library", "library", lib.Name, "path", lib.Path, err)
 		return nil, fmt.Errorf("getting fs for library: %w", err)
 	}
+	if walkable, ok := fsys.(storage.WalkFS); ok {
+		if fsys, err = walkable.ForWalk(ctx, targetFolders...); err != nil {
+			log.Error(ctx, "Error listing library", "library", lib.Name, "path", lib.Path, err)
+			return nil, fmt.Errorf("listing library: %w", err)
+		}
+	}
 
 	pid := lib.EffectivePID()
 	if lib.NeedsPIDRescan() {
@@ -298,8 +304,13 @@ func (p *phaseFolders) loadTagsFromFiles(entry *folderEntry, toImport map[string
 	for chunk := range slice.CollectChunks(maps.Keys(toImport), filesBatchSize) {
 		allInfo, err := entry.job.fs.ReadTags(chunk...)
 		if err != nil {
-			log.Warn(p.ctx, "Scanner: Error extracting metadata from files. Skipping", "folder", entry.path, err)
-			return err
+			entry.hasUnreadFiles = true
+			if len(allInfo) == 0 {
+				log.Warn(p.ctx, "Scanner: Error extracting metadata from files. Skipping", "folder", entry.path, err)
+				return err
+			}
+			log.Warn(p.ctx, "Scanner: Could not read some files. Will retry in the next scan", "folder", entry.path, err)
+			p.state.sendWarning(fmt.Sprintf("Error reading some files in %s: %v", entry.path, err))
 		}
 		for filePath, info := range allInfo {
 			md := metadata.New(filePath, info)

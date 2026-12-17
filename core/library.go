@@ -350,12 +350,12 @@ func updatesColumn(cols []string, col string) bool {
 
 func (r *libraryRepositoryWrapper) validateLibraryPath(ctx context.Context, library *model.Library) error {
 	// Validate path format
-	if !filepath.IsAbs(library.Path) {
+	if storage.IsLocal(library.Path) && !filepath.IsAbs(library.Path) {
 		return errors.New("library path must be absolute")
 	}
 
 	// Clean the path to normalize it
-	cleanPath := filepath.Clean(library.Path)
+	cleanPath := storage.CleanLibraryPath(library.Path)
 	library.Path = cleanPath
 
 	// Check if path exists and is accessible using storage abstraction

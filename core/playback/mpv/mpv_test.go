@@ -185,6 +185,17 @@ var _ = Describe("MPV", func() {
 			Expect(lines).To(Equal(args))
 		})
 
+		It("does not send the URL of a remote file through the configured proxy", func() {
+			GinkgoT().Setenv("http_proxy", "http://proxy.invalid:3128")
+
+			executor, err := start(ctx, []string{mockMPV})
+			Expect(err).ToNot(HaveOccurred())
+			_, err = io.ReadAll(executor)
+			Expect(err).ToNot(HaveOccurred())
+
+			Expect(executor.cmd.Environ()).To(ContainElement("http_proxy="))
+		})
+
 		It("returns error when args is empty", func() {
 			_, err := start(ctx, nil)
 			Expect(err).To(MatchError("no command arguments provided"))

@@ -57,6 +57,7 @@ type folderEntry struct {
 	artists             model.Artists
 	tags                model.TagList
 	missingTracks       []*model.MediaFile
+	hasUnreadFiles      bool
 }
 
 func (f *folderEntry) hasNoFiles() bool {
@@ -108,7 +109,9 @@ func (f *folderEntry) toFolder() *model.Folder {
 	folder.ImageFiles = slices.Collect(maps.Keys(f.imageFiles))
 	folder.ImagesUpdatedAt = f.imagesUpdatedAt
 	folder.LyricsFiles = append(folder.LyricsFiles, slices.Sorted(maps.Keys(f.lyricsFiles))...) // stays non-nil: nil means "not scanned"
-	folder.Hash = f.hash()
+	if !f.hasUnreadFiles {
+		folder.Hash = f.hash()
+	}
 	return folder
 }
 

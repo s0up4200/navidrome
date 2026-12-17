@@ -7,10 +7,10 @@ import (
 	"image/draw"
 	"image/png"
 	"io"
-	"os"
 	"path/filepath"
 	"strings"
 
+	"github.com/navidrome/navidrome/core/storage"
 	"github.com/navidrome/navidrome/log"
 	"github.com/navidrome/navidrome/model"
 	"github.com/navidrome/navidrome/utils"
@@ -27,7 +27,7 @@ func findPlaylistSidecarPath(ctx context.Context, plsPath string) string {
 	dir := filepath.Dir(plsPath)
 	base := strings.TrimSuffix(filepath.Base(plsPath), filepath.Ext(plsPath))
 
-	entries, err := os.ReadDir(dir)
+	entries, err := storage.ReadDir(dir)
 	if err != nil {
 		log.Warn(ctx, "Artwork: Could not read directory for playlist sidecar", "dir", dir, err)
 		return ""

@@ -3,7 +3,9 @@ package core_test
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -13,6 +15,7 @@ import (
 	"github.com/deluan/rest"
 	_ "github.com/navidrome/navidrome/adapters/gotaglib" // Register taglib extractor
 	"github.com/navidrome/navidrome/core"
+	"github.com/navidrome/navidrome/core/storage"
 	_ "github.com/navidrome/navidrome/core/storage/local" // Register local storage
 	"github.com/navidrome/navidrome/db"
 	"github.com/navidrome/navidrome/model"
@@ -130,6 +133,27 @@ var _ = Describe("Library Service", func() {
 				var validationErr *rest.ValidationError
 				Expect(errors.As(err, &validationErr)).To(BeTrue())
 				Expect(validationErr.Errors["path"]).To(Equal("library path must be absolute"))
+			})
+
+			It("accepts an S3 path and stores it with its scheme", func() {
+				storage.Register(storage.S3SchemaID, func(url.URL) storage.Storage { return storageOn(os.DirFS(tempDir)) })
+
+				id, err := repo.Save(ctx, &model.Library{Name: "Bucket", Path: "s3://bucket/music/"})
+
+				Expect(err).NotTo(HaveOccurred())
+				libID, _ := strconv.Atoi(id)
+				Expect(storedLibrary(libID).Path).To(Equal("s3://bucket/music"))
+			})
+
+			It("rejects an S3 path that does not exist", func() {
+				missing := storageOn(os.DirFS(filepath.Join(tempDir, "gone")))
+				storage.Register(storage.S3SchemaID, func(url.URL) storage.Storage { return missing })
+
+				_, err := repo.Save(ctx, &model.Library{Name: "Bucket", Path: "s3://bucket/gone"})
+
+				var validationErr *rest.ValidationError
+				Expect(errors.As(err, &validationErr)).To(BeTrue())
+				Expect(validationErr.Errors["path"]).To(Equal("resources.library.validation.pathNotFound"))
 			})
 
 			Context("Database constraint violations", func() {
@@ -910,3 +934,16 @@ func (m *mockEventBroker) SendBroadcastMessage(ctx context.Context, event events
 	defer m.mu.Unlock()
 	m.Events = append(m.Events, event)
 }
+
+type storageStub struct{ storage.MusicFS }
+
+func (s storageStub) FS() (storage.MusicFS, error) { return s.MusicFS, nil }
+
+type musicFSStub struct {
+	storage.MusicFS
+	files fs.FS
+}
+
+func (m musicFSStub) Open(name string) (fs.File, error) { return m.files.Open(name) }
+
+func storageOn(files fs.FS) storage.Storage { return storageStub{musicFSStub{files: files}} }

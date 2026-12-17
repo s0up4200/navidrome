@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/dexterlb/mpvipc"
+	"github.com/navidrome/navidrome/core/storage"
 	"github.com/navidrome/navidrome/log"
 	"github.com/navidrome/navidrome/model"
 )
@@ -24,6 +25,7 @@ type MpvTrack struct {
 	IPCSocketName string
 	Exe           *Executor
 	CloseCalled   bool
+	releaseInput  func()
 }
 
 func NewTrack(ctx context.Context, playbackDoneChannel chan bool, deviceName string, mf model.MediaFile) (*MpvTrack, error) {
@@ -35,7 +37,21 @@ func NewTrack(ctx context.Context, playbackDoneChannel chan bool, deviceName str
 
 	tmpSocketName := socketName("mpv-ctrl-", ".socket")
 
-	args := createMPVCommand(deviceName, mf.AbsolutePath(), tmpSocketName)
+	input, releaseInput := mf.AbsolutePath(), func() {}
+	if !storage.IsLocal(input) {
+		var err error
+		if input, releaseInput, err = storage.FileURL(input); err != nil {
+			return nil, err
+		}
+	}
+	started := false
+	defer func() {
+		if !started {
+			releaseInput()
+		}
+	}()
+
+	args := createMPVCommand(deviceName, input, tmpSocketName)
 	if len(args) == 0 {
 		return nil, errors.New("no mpv command arguments provided")
 	}
@@ -60,7 +76,8 @@ func NewTrack(ctx context.Context, playbackDoneChannel chan bool, deviceName str
 		return nil, err
 	}
 
-	theTrack := &MpvTrack{MediaFile: mf, PlaybackDone: playbackDoneChannel, Conn: conn, IPCSocketName: tmpSocketName, Exe: &exe, CloseCalled: false}
+	theTrack := &MpvTrack{MediaFile: mf, PlaybackDone: playbackDoneChannel, Conn: conn, IPCSocketName: tmpSocketName, Exe: &exe, CloseCalled: false, releaseInput: releaseInput}
+	started = true
 
 	go func() {
 		conn.WaitUntilClosed()
@@ -110,6 +127,7 @@ func (t *MpvTrack) Pause() {
 func (t *MpvTrack) Close() {
 	log.Debug("Closing resources", "track", t)
 	t.CloseCalled = true
+	defer t.releaseInput()
 	// trying to shutdown mpv process using socket
 	if t.isSocketFilePresent() {
 		log.Debug("sending shutdown command")

@@ -297,6 +297,9 @@ var _ = Describe("Logger", func() {
 				`        Secret:                  "[REDACTED]",`),
 			Entry("unpadded Prometheus Password", `Password:"p@ss w0rd!"`, `Password:"[REDACTED]"`),
 			Entry("padded Prometheus Password", `        Password:    "p@ss w0rd!",`, `        Password:    "[REDACTED]",`),
+			Entry("S3 AccessKey", `        AccessKey:          "AKIA/EXAMPLE+1",`, `        AccessKey:          "[REDACTED]",`),
+			Entry("S3 SecretKey", `SecretKey:"wJalr/K7MDENG+bPx=="`, `SecretKey:"[REDACTED]"`),
+			Entry("S3 SessionToken", `SessionToken:"FwoG/Zm9v+YmFy=="`, `SessionToken:"[REDACTED]"`),
 			Entry("Prometheus Password with escaped quotes", `        Password:    "a\"b\\\"c",`,
 				`        Password:    "[REDACTED]",`),
 		)

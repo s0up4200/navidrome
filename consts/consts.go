@@ -169,6 +169,14 @@ const (
 )
 
 const (
+	S3AddressingAuto    = "auto"
+	S3AddressingPath    = "path"
+	S3AddressingVirtual = "virtual"
+
+	DefaultS3ScannerConcurrency = 32
+)
+
+const (
 	PurgeMissingNever  = "never"
 	PurgeMissingAlways = "always"
 	PurgeMissingFull   = "full"

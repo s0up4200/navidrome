@@ -10,7 +10,10 @@ import (
 	"github.com/navidrome/navidrome/utils/slice"
 )
 
-const LocalSchemaID = "file"
+const (
+	LocalSchemaID = "file"
+	S3SchemaID    = "s3"
+)
 
 type constructor func(url.URL) Storage
 
@@ -57,7 +60,10 @@ func For(uri string) (Storage, error) {
 
 	var u *url.URL
 	// Paths without schema are treated as file:// and use the default LocalStorage implementation
-	if len(parts) < 2 {
+	if location, ok := cutS3Scheme(uri); ok {
+		bucket, prefix, _ := strings.Cut(location, "/")
+		u = &url.URL{Scheme: S3SchemaID, Host: bucket, Path: "/" + prefix}
+	} else if len(parts) < 2 {
 		parsed, err := LocalPathToURL(uri)
 		if err != nil {
 			return nil, err
