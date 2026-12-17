@@ -78,6 +78,7 @@ var _ = Describe("library paths", func() {
 	},
 		Entry("keeps the scheme", "s3://bucket/music", "s3://bucket/music"),
 		Entry("restores a collapsed scheme", "s3:/bucket/music", "s3://bucket/music"),
+		Entry("restores a scheme collapsed on Windows", "./s3:/bucket/music", "s3://bucket/music"),
 		Entry("removes extra slashes", "s3://bucket//music/", "s3://bucket/music"),
 		Entry("cleans a bare bucket", "s3://bucket/", "s3://bucket"),
 		Entry("cleans a local path", "/music//library/", filepath.Clean("/music/library")),
